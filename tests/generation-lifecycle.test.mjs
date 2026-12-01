@@ -7,7 +7,7 @@ import ts from 'typescript';
 // Execute the real client handlers with controlled network/React state boundaries.
 const source = readFileSync(new URL('../app/home-page-client.tsx', import.meta.url), 'utf8');
 const tree = ts.createSourceFile('client.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const names = ['runGeneration', 'handleNewMessage', 'resetMessageDraft', 'cancelPendingInput', 'clearImage', 'handleImageChange'];
+const names = ['runGeneration', 'handleNewMessage', 'resetMessageDraft', 'cancelPendingInput', 'clearImage', 'handleImageChange', 'attachScreenshot', 'handleIncomingMessagePaste', 'handleMessagePaste'];
 const handlers = [];
 function visit(node) {
   if (ts.isFunctionDeclaration(node) && names.includes(node.name?.text)) handlers.push(node.getText(tree));
@@ -28,6 +28,7 @@ const deferred = () => {
 };
 const payload = { message: 'hello', tone: 'זורם' };
 const response = (status = 200) => ({ status, ok: status === 200, json: async () => ({ intent: 'intent', replies: ['new', 'two', 'three'], billing: { credits: 1 } }) });
+const fileSelection = (files) => ({ currentTarget: { files, value: 'old-file' } });
 function harness({ delay = false, reducedMotion = false } = {}) {
   const state = { replyHistory: historyModule.exports.createReplyHistory(), result: { intent: 'old', replies: ['old', 'two', 'three'] } };
   const calls = [], network = [], timers = [], frames = [];
@@ -135,7 +136,7 @@ test('active errors still surface and release loading state', async () => {
 for (const outcome of ['success', 'error']) {
   test(`removed image ignores late image preparation ${outcome}`, async () => {
     const h = harness();
-    const pending = h.handleImageChange({ target: { files: [{ type: 'image/png', size: 20, name: 'old.png' }] } });
+    const pending = h.handleImageChange(fileSelection([{ type: 'image/png', size: 20, name: 'old.png' }]));
     h.clearImage();
     assert.equal(h.images[0].signal.aborted, true);
     assert.equal(h.state.isImageProcessing, false);
@@ -150,7 +151,7 @@ for (const outcome of ['success', 'error']) {
 
 test('latest image selection wins even when image preparations finish out of order', async () => {
   const h = harness();
-  const event = (name) => ({ target: { files: [{ type: 'image/png', size: 20, name }] } });
+  const event = (name) => fileSelection([{ type: 'image/png', size: 20, name }]);
   const old = h.handleImageChange(event('old.png'));
   const current = h.handleImageChange(event('current.png'));
   assert.equal(h.images[0].signal.aborted, true);
@@ -249,7 +250,7 @@ test('reduced motion presents ready results without an artificial loading delay'
 test('large source images are prepared without rejecting source size and clear old attachments', async () => {
   const h = harness();
   h.state.imageBase64 = 'data:image/png;base64,previous';
-  const pending = h.handleImageChange({target: {files: [{type: 'image/png', size: 20 * 1024 * 1024, name: 'large.png'}]}});
+  const pending = h.handleImageChange(fileSelection([{type: 'image/png', size: 20 * 1024 * 1024, name: 'large.png'}]));
   assert.equal(h.images.length, 1);
   assert.equal(h.state.imageBase64, null);
   assert.equal(h.state.isImageProcessing, true);
@@ -261,7 +262,7 @@ test('large source images are prepared without rejecting source size and clear o
 
 test('cancel image preparation invalidates late success and keeps text draft untouched', async () => {
   const h = harness(); h.state.message = 'saved text';
-  const pending = h.handleImageChange({ target: { files: [{ type: 'image/png', name: 'one.png' }] } });
+  const pending = h.handleImageChange(fileSelection([{ type: 'image/png', name: 'one.png' }]));
   h.clearImage();
   h.images[0].resolve('data:image/png;base64,stale'); await pending;
   assert.equal(h.state.imageBase64, null); assert.equal(h.state.message, 'saved text');
@@ -269,13 +270,59 @@ test('cancel image preparation invalidates late success and keeps text draft unt
 });
 test('failed image selection preserves typed draft and allows selecting the same file again', async () => {
   const h = harness(); h.state.message = 'saved text';
-  const pending = h.handleImageChange({ target: { files: [{ type: 'image/png', name: 'one.png' }] } });
+  const event = fileSelection([{ type: 'image/png', name: 'one.png' }]);
+  const pending = h.handleImageChange(event);
   h.images[0].reject(new Error('invalid image')); await pending;
   assert.equal(h.state.imageBase64, null); assert.equal(h.state.message, 'saved text');
-  assert.equal(h.fileInputRef.current.value, ''); assert.equal(h.state.imageError, 'invalid image');
+  assert.equal(event.currentTarget.value, ''); assert.equal(h.state.imageError, 'invalid image');
 });
 test('cancel file picker leaves a selected image untouched', async () => {
   const h = harness(); h.state.imageBase64 = 'previous';
-  await h.handleImageChange({target: {files: []}});
+  await h.handleImageChange(fileSelection([]));
   assert.equal(h.state.imageBase64, 'previous'); assert.equal(h.images.length, 0);
+});
+
+function pasteEvent({ files = [], items = [], text = '' } = {}) {
+  return {
+    clipboardData: { files, items, getData: () => text },
+    defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; },
+  };
+}
+
+for (const route of ['files', 'items']) {
+  test(`clipboard image from ${route} uses screenshot preparation and keeps the text draft`, async () => {
+    const h = harness();
+    h.state.message = 'saved text';
+    const image = { type: 'image/png', size: 30, name: '' };
+    const event = pasteEvent({
+      ...(route === 'files' ? { files: [image] } : {
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => null },
+          { kind: 'file', type: 'image/png', getAsFile: () => image }],
+      }),
+      text: 'clipboard text alongside the image',
+    });
+    h.handleIncomingMessagePaste(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(h.images.length, 1);
+    h.images[0].resolve('data:image/png;base64,pasted');
+    await new Promise(setImmediate);
+    assert.equal(h.state.imageBase64, 'data:image/png;base64,pasted');
+    assert.equal(h.state.imageName, 'צילום מסך');
+    assert.equal(h.state.message, 'saved text');
+    assert.equal(h.calls.filter(([name, eventName]) => name === 'trackEvent' && eventName === 'screenshot_upload').length, 1);
+    assert.equal(h.calls.some(([name, eventName]) => name === 'trackEvent' && eventName === 'message_paste'), false);
+  });
+}
+
+test('ordinary paste keeps its native action, and follow-up never attaches an image', () => {
+  const h = harness();
+  const text = pasteEvent({ text: 'שלום' });
+  h.handleIncomingMessagePaste(text);
+  assert.equal(text.defaultPrevented, false);
+  assert.equal(h.calls[0][1], 'message_paste');
+  const mixed = pasteEvent({ files: [{ type: 'image/png' }], text: 'שלום' });
+  h.handleMessagePaste(mixed);
+  assert.equal(mixed.defaultPrevented, false);
+  assert.equal(h.images.length, 0);
 });
