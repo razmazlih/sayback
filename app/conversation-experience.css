@@ -306,8 +306,8 @@
   .sb-experience [role="dialog"], .sb-paywall [role="dialog"] { max-height: calc(var(--sb-visible-height, 100dvh) - 24px); overflow-y: auto; }
   .sb-experience input, .sb-experience textarea, .sb-account-dialog input, .sb-account-dialog textarea { scroll-margin-block: 48px; font-size: 16px; }
   html[data-sb-keyboard] .sb-conversation-header,
-  html[data-sb-keyboard] .sb-inline-examples,
-  html[data-sb-keyboard] .sb-compose-panel .sb-status { display: none; }
+  html[data-sb-keyboard] .sb-example-disclosure:not([open]),
+  html[data-sb-keyboard] .sb-generation-actions > .sb-status { display: none; }
   html[data-sb-keyboard] .sb-experience { padding-top: 6px; }
   html[data-sb-keyboard] .sb-compose-panel { padding: 10px; }
   html[data-sb-keyboard] .sb-compose-panel > .space-y-4 > :not(:last-child) { margin-block-end: 8px; }
@@ -473,9 +473,13 @@
   .sb-experience #last-outgoing-message { min-height: 100px; height: 100px; padding: 12px; }
   .sb-preferences-label small { display: none; }
 }
-/* Keep the keyboard layout compact without overlaying the caret with composer actions. */
+/* The controls are in flow, so the keyboard view no longer needs a spacer below them. */
+.sb-keyboard-hint { display: none; }
 @media (max-width: 639px) {
-  html[data-sb-keyboard] .sb-experience #compose-section { padding: 10px 10px 110px; }
+  html[data-sb-keyboard] .sb-experience #compose-section { padding: 10px 10px 12px; }
+  html[data-sb-keyboard] .sb-experience .sb-conversation-guide { padding-top: 20px; }
+  html[data-sb-keyboard] .sb-keyboard-hint { display: block; margin: 0 0 6px; color: #66574a; font-size: 13px; line-height: 1.5; }
+  html[data-sb-keyboard] .sb-primary-button[data-keyboard-incomplete] { background: #f7e6da; color: #704335; box-shadow: none; }
   html[data-sb-keyboard] .sb-experience #last-outgoing-message { min-height: 72px; height: 72px; }
 }
 
@@ -485,7 +489,7 @@
   .sb-experience .sb-followup-input .sb-duration-intro { margin-inline-start: 0; }
   .sb-preferences-value { min-width: 0; max-width: 45%; overflow-wrap: anywhere; text-align: end; }
   html[data-sb-keyboard] .sb-compose-preferences { margin: 0; border: 0; background: transparent; }
-  html[data-sb-keyboard] .sb-compose-preferences > summary,
+  html[data-sb-keyboard] .sb-compose-preferences:not([open]),
   html[data-sb-keyboard] .sb-compose-preferences .sb-direction-tabs { display: none; }
   html[data-sb-keyboard] .sb-experience .sb-compose-preferences .sb-direction-inline { margin: 0; padding: 0; }
   html[data-sb-keyboard] .sb-followup-input-footer { display: none; }

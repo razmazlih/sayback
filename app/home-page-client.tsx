@@ -3714,11 +3714,25 @@ export default function Home({
                 />
               ) : null}
               <div className="sb-generation-actions space-y-2.5">
+                {!isGenerating && !isImageProcessing && (
+                  <p className="sb-keyboard-hint">
+                    {isNoReplyMode
+                      ? !trimmedLastOutgoingMessage
+                        ? 'כתבו מה שלחתם, ובחרו כמה זמן עבר.'
+                        : !isNoReplyReady
+                          ? 'בחרו כמה זמן עבר כדי לקבל 3 הודעות המשך.'
+                          : 'הכול מוכן. אפשר להכין 3 הודעות המשך.'
+                      : !trimmedMessage && !imageBase64
+                        ? 'כתבו או הדביקו הודעה. אפשר גם לצרף צילום מסך.'
+                        : 'לחצו למטה כדי לקבל 3 תשובות. שום דבר לא נשלח לשיחה שלכם.'}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleMainSubmit}
                   disabled={isGenerating || (isImageProcessing && !isNoReplyMode)}
                   data-incomplete={(isNoReplyMode && !isNoReplyReady) || undefined}
+                  data-keyboard-incomplete={(!isNoReplyMode && !trimmedMessage && !imageBase64 && !isImageProcessing) || undefined}
                   className={`sb-primary-button inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#ff5a2a] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_26px_rgba(255,90,42,0.24)] transition duration-150 hover:bg-[#f04d1f] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 ${lightSurfaceFocusClass}`}
                 >
                   {generateButtonLabel}

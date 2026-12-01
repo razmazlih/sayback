@@ -243,9 +243,23 @@ async function verifyComposerInput() {
     if (selector === "#last-outgoing-message") await mobile.getByRole("button", { name: "לא ענו לי", exact: true }).first().click();
     await mobile.locator(selector).focus();
     await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
+    if (selector === "#incoming-message") {
+      const hint = mobile.locator(".sb-keyboard-hint");
+      await hint.getByText("כתבו או הדביקו הודעה. אפשר גם לצרף צילום מסך.").waitFor();
+      assert.equal(await mobile.locator(".sb-example-disclosure").isVisible(), false, "No empty example disclosure is shown while typing");
+      const gap = await mobile.locator("#compose-section").evaluate((panel) =>
+        panel.getBoundingClientRect().bottom - panel.querySelector(".sb-primary-button").getBoundingClientRect().bottom);
+      assert.ok(gap <= 24, `Unexpected empty space after the call to action: ${gap}px`);
+      await mobile.locator(selector).fill("אפשר לדבר בערב?");
+      await hint.getByText("לחצו למטה כדי לקבל 3 תשובות. שום דבר לא נשלח לשיחה שלכם.").waitFor();
+      assert.equal(await generateButton(mobile).getAttribute("data-keyboard-incomplete"), null);
+    }
     if (selector === "#last-outgoing-message") {
       const outgoing = mobile.locator(selector);
+      const hint = mobile.locator(".sb-keyboard-hint");
+      await hint.getByText("כתבו מה שלחתם, ובחרו כמה זמן עבר.").waitFor();
       await outgoing.fill("שורה ראשונה\nשורה שנייה\nשורה אחרונה");
+      await hint.getByText("בחרו כמה זמן עבר כדי לקבל 3 הודעות המשך.").waitFor();
       const visibleAtKeyboardEdge = await outgoing.evaluate(async (field) => {
         field.setSelectionRange(field.value.length, field.value.length);
         const viewport = window.visualViewport;
@@ -278,7 +292,7 @@ async function verifyComposerInput() {
     await mobile.waitForFunction(() => !document.documentElement.hasAttribute("data-sb-keyboard"));
   }
   await finish(focused);
-  checks.push("At phone width with simulated keyboard viewport: follow-up caret area stays clear and both modes keep scroll positions");
+  checks.push("Mobile keyboard view shows step-specific hints without bottom dead space; caret remains clear, and both modes keep scroll positions");
 }
 
 async function verifyConversation() {
