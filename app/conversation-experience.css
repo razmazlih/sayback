@@ -478,7 +478,9 @@
 @media (max-width: 639px) {
   html[data-sb-keyboard] .sb-experience #compose-section { padding: 10px 10px 12px; }
   html[data-sb-keyboard] .sb-experience .sb-conversation-guide { padding-top: 20px; }
-  html[data-sb-keyboard] .sb-keyboard-hint { display: block; margin: 0 0 6px; color: #66574a; font-size: 13px; line-height: 1.5; }
+  html[data-sb-keyboard] .sb-experience #compose-section .sb-generation-actions { display: flex; flex-direction: column; gap: 6px; margin-block-end: 0; }
+  html[data-sb-keyboard] .sb-experience #compose-section .sb-generation-actions > * { margin-block: 0; }
+  html[data-sb-keyboard] .sb-keyboard-hint { display: block; color: #66574a; font-size: 13px; line-height: 1.5; }
   html[data-sb-keyboard] .sb-primary-button[data-keyboard-incomplete] { background: #f7e6da; color: #704335; box-shadow: none; }
   html[data-sb-keyboard] .sb-experience #last-outgoing-message { min-height: 72px; height: 72px; }
 }
