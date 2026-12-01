@@ -14,7 +14,7 @@ SayBack is a live, Hebrew-first web app for personal conversations, customer mes
 
 | Step | What you do |
 | --- | --- |
-| **1 · Add the message** | Paste what you received or attach a screenshot. Choose **לא ענו לי** to follow up on a message you sent. |
+| **1 · Add the message** | Paste the message or a copied screenshot directly into the message field, or use the attachment button. Choose **לא ענו לי** to follow up on a message you sent. |
 | **2 · Generate** | Select **הכנת 3 תשובות**. For more control, open **התאמת הסגנון** below the generation button. |
 | **3 · Choose your words** | Select **העתקה** on the reply you want. Open **אפשרויות** to edit, share, continue the conversation, or refine with AI. |
 
@@ -60,7 +60,9 @@ Switching modes retains each message draft and does not generate automatically. 
 
 ### Using screenshots
 
-In OpenAI mode, SayBack first extracts a sender-labelled conversation, then generates replies from that transcript. It is designed to ignore keyboards and unsent drafts; ambiguous or unreadable conversations can return an error instead of a reply. If you also paste incoming text, that text remains the reply target.
+Paste a copied image into the incoming-message field or use the screenshot button. Both show the same preview and wait for you to start generation. If you go back to writing, any text draft is still there.
+
+In OpenAI mode, SayBack first extracts a sender-labelled conversation, then generates replies from that transcript. It is designed to ignore keyboards and unsent drafts; ambiguous or unreadable conversations can return an error instead of a reply. An attached image is the reply target; the saved text draft is not sent with it.
 
 Keep relevant bubbles and senders visible. Crop long or cluttered captures when needed: hidden messages cannot be recovered, and model interpretation can be wrong. Review every suggestion before sending. Image processing uses two model calls and can take longer than text-only requests. Local rule-based mode does not read images.
 

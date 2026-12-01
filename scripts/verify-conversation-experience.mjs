@@ -11,6 +11,7 @@ const { chromium } = await import(process.env.SAYBACK_PLAYWRIGHT_MODULE ?? "play
 const baseUrl = process.env.SAYBACK_SMOKE_BASE_URL ?? "http://127.0.0.1:3100";
 const origin = new URL(baseUrl).origin;
 const quickRepliesOnly = process.argv.includes("--quick-replies");
+const composerInputOnly = process.argv.includes("--composer-input");
 assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseUrl).hostname), "Use a local app URL");
 const outputDir = new URL("../output/playwright/", import.meta.url);
 await mkdir(outputDir, { recursive: true });
@@ -55,7 +56,8 @@ async function fixture(kind = "initial_free", width = 390, query = "", profiles 
   const context = await browser.newContext({ viewport: { width, height: quickRepliesOnly ? 844 : 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
   context.setDefaultTimeout(15_000);
   const state = { billing: billingFor(kind), calls: [], identityCalls: 0, identityRequests: [], profiles: structuredClone(profiles), delayGenerationMs: 0, failGeneration: false, errors: [], unexpected: [] };
-  await context.addInitScript(() => {
+  if (composerInputOnly) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  else await context.addInitScript(() => {
     window.__clipboardFail = false;
     window.__copiedText = null;
     Object.defineProperty(navigator, "clipboard", {
@@ -188,6 +190,131 @@ async function finish({ context, state }) {
 }
 async function screenshot(page, name) {
   await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, outputDir)), fullPage: true, style: "nextjs-portal { display: none !important; }" });
+}
+
+async function verifyComposerInput() {
+  const app = await fixture();
+  const { page, state } = app;
+  const field = page.locator("#incoming-message");
+  const preview = page.getByRole("img", { name: "צילום השיחה שהעליתם", exact: true });
+
+  await field.focus();
+  await page.evaluate((text) => navigator.clipboard.writeText(text), incoming);
+  await page.keyboard.press("ControlOrMeta+V");
+  await page.waitForFunction((text) => document.querySelector("#incoming-message")?.value === text, incoming);
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#164d40";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  });
+  await page.keyboard.press("ControlOrMeta+V");
+  await preview.waitFor();
+  assert.equal(await field.count(), 0, "Clipboard screenshot switches the composer to image mode");
+  assert.equal(generations(state).length, 0, "Pasting does not send the image");
+  const pasted = await preview.getAttribute("src");
+  await page.getByRole("button", { name: "חזרה לכתיבה", exact: true }).click();
+  assert.equal(await field.inputValue(), incoming, "Switching back restores the original draft");
+
+  // Chromium may re-encode clipboard images; upload the captured bytes to compare like for like.
+  const imageBytes = Buffer.from(pasted.split(",")[1], "base64");
+  await page.locator('input[type="file"]').setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: imageBytes });
+  await preview.waitFor();
+  assert.equal(await preview.getAttribute("src"), pasted, "Paste and upload render the same prepared data");
+  await page.getByRole("button", { name: "חזרה לכתיבה", exact: true }).click();
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+V");
+  await preview.waitFor();
+  await generateButton(page).click();
+  await page.getByRole("button", { name: "העתקה של תשובה 1", exact: true }).waitFor();
+  assert.equal(generations(state).at(-1).payload.imageBase64, pasted);
+  assert.equal(generations(state).at(-1).payload.message, "");
+  await finish(app);
+  checks.push("Native text and image paste, matching upload preview, draft restoration, and image-only submission");
+
+  const focused = await fixture();
+  const mobile = focused.page;
+  await mobile.setViewportSize({ width: 390, height: 450 });
+  for (const selector of ["#incoming-message", "#last-outgoing-message"]) {
+    if (selector === "#last-outgoing-message") await mobile.getByRole("button", { name: "לא ענו לי", exact: true }).first().click();
+    await mobile.locator(selector).focus();
+    await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
+    if (selector === "#incoming-message") {
+      const hint = mobile.locator(".sb-keyboard-hint");
+      await hint.getByText("כתבו או הדביקו הודעה. אפשר גם לצרף צילום מסך.").waitFor();
+      assert.equal(await mobile.locator(".sb-example-disclosure").isVisible(), false, "No empty example disclosure is shown while typing");
+      const gaps = await mobile.locator("#compose-section").evaluate((panel) => {
+        const action = panel.querySelector(".sb-primary-button").getBoundingClientRect();
+        const style = panel.querySelector(".sb-compose-preferences").getBoundingClientRect();
+        return { afterButton: style.top - action.bottom, afterStyle: panel.getBoundingClientRect().bottom - style.bottom };
+      });
+      assert.ok(gaps.afterButton >= 0 && gaps.afterButton <= 16, `Unexpected gap before style controls: ${gaps.afterButton}px`);
+      assert.ok(gaps.afterStyle <= 24, `Unexpected empty space after the style controls: ${gaps.afterStyle}px`);
+      await mobile.locator(selector).fill("אפשר לדבר בערב?");
+      await hint.getByText("לחצו למטה כדי לקבל 3 תשובות. שום דבר לא נשלח לשיחה שלכם.").waitFor();
+      assert.equal(await generateButton(mobile).getAttribute("data-keyboard-incomplete"), null);
+    }
+    if (selector === "#last-outgoing-message") {
+      const outgoing = mobile.locator(selector);
+      const hint = mobile.locator(".sb-keyboard-hint");
+      await hint.getByText("כתבו מה שלחתם, ובחרו כמה זמן עבר.").waitFor();
+      await outgoing.fill("שורה ראשונה\nשורה שנייה\nשורה אחרונה");
+      await hint.getByText("בחרו כמה זמן עבר כדי לקבל 3 הודעות המשך.").waitFor();
+      const visibleAtKeyboardEdge = await outgoing.evaluate(async (field) => {
+        field.setSelectionRange(field.value.length, field.value.length);
+        const viewport = window.visualViewport;
+        // Reproduce a browser revealing the focused textarea only just above the keyboard.
+        window.scrollBy(0, field.getBoundingClientRect().bottom - (viewport.offsetTop + viewport.height - 8));
+        await new Promise(requestAnimationFrame);
+        const rect = field.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 14);
+        const actions = field.closest("#compose-section").querySelector(".sb-generation-actions");
+        return { fieldReceivesTouch: target === field, actionsPosition: getComputedStyle(actions).position };
+      });
+      assert.equal(visibleAtKeyboardEdge.fieldReceivesTouch, true, "Follow-up caret area is not covered");
+      assert.notEqual(visibleAtKeyboardEdge.actionsPosition, "fixed", "Actions remain reachable without overlaying the field");
+    }
+    for (const endpoint of ["bottom", "top"]) {
+      const target = await mobile.evaluate(async (side) => {
+        const expected = side === "bottom" ? document.documentElement.scrollHeight - innerHeight : 0;
+        window.scrollTo(0, expected);
+        // Exercise the viewport events emitted by mobile browsers while panning and resizing.
+        for (const type of ["scroll", "resize", "scroll"]) {
+          window.visualViewport.dispatchEvent(new Event(type));
+          await new Promise(requestAnimationFrame);
+        }
+        return expected;
+      }, endpoint);
+      assert.ok(Math.abs(await mobile.evaluate(() => scrollY) - target) < 2, `Focused ${selector} snapped away from ${endpoint}`);
+      assert.equal(await mobile.locator(selector).evaluate((element) => element === document.activeElement), true);
+    }
+    const preferences = mobile.locator(".sb-compose-preferences");
+    const summary = preferences.locator("summary");
+    await summary.waitFor();
+    assert.match(await summary.innerText(), /התאמת הסגנון/);
+    assert.ok((await summary.boundingBox()).height >= 44, "Style settings stay visible and tappable while editing");
+    await summary.click();
+    assert.notEqual(await preferences.getAttribute("open"), null);
+    await mobile.locator(selector).focus();
+    await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
+    const styleButton = preferences.getByRole("button", { name: /^סגנון / }).first();
+    await styleButton.waitFor();
+    await styleButton.click();
+    const styleDialog = mobile.getByRole("dialog", { name: "בחירת כיוון התשובה" });
+    await styleDialog.waitFor();
+    await styleDialog.locator("[data-direction-option]:not([data-locked])").first().click();
+    await styleDialog.waitFor({ state: "hidden" });
+    await summary.click();
+    assert.equal(await preferences.getAttribute("open"), null);
+    await mobile.locator(selector).blur();
+    await mobile.waitForFunction(() => !document.documentElement.hasAttribute("data-sb-keyboard"));
+  }
+  await finish(focused);
+  checks.push("Mobile keyboard view keeps style settings visible and usable without dead space, caret overlap, or scroll jumps");
 }
 
 async function verifyConversation() {
@@ -669,8 +796,9 @@ async function verifyConversation() {
 }
 
 try {
-  await verifyConversation();
-  const reportFile = quickRepliesOnly ? "quick-replies-verification.json" : "conversation-verification.json";
+  if (composerInputOnly) await verifyComposerInput();
+  else await verifyConversation();
+  const reportFile = composerInputOnly ? "composer-input-verification.json" : quickRepliesOnly ? "quick-replies-verification.json" : "conversation-verification.json";
   await writeFile(new URL(reportFile, outputDir), JSON.stringify({ mocked: true, baseUrl, measurements, checks }, null, 2));
   console.log(JSON.stringify({ ok: true, mocked: true, measurements, checks }, null, 2));
 } catch (error) {

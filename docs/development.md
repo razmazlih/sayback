@@ -165,6 +165,16 @@ The focused check holds the generation response open and compares the three load
 node scripts/verify-conversation-experience.mjs --quick-replies
 ```
 
+To check native clipboard image paste, upload parity, and scrolling while the
+composer stays focused at phone width, run:
+
+```sh
+node scripts/verify-conversation-experience.mjs --composer-input
+```
+
+The viewport check simulates keyboard viewport events on Chromium; it is not a
+physical iPhone or Safari keyboard test.
+
 The browser runner intercepts Firebase authentication and all application APIs,
 blocks other external traffic, and uses synthetic data. It never validates live
 Firebase writes, AI responses, Stripe charges, or webhook delivery. Screenshots

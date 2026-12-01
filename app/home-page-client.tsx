@@ -681,6 +681,8 @@ export default function Home({
     const root = document.documentElement;
     const viewport = window.visualViewport;
     let frame = 0;
+    // Keep overlays fitted to the viewport, but leave scrolling to the browser and user.
+    // A visualViewport scroll can be the user's swipe, not a request to reveal the focused field.
     function updateViewport() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -692,15 +694,6 @@ export default function Home({
         root.style.setProperty('--sb-visible-height', `${height}px`);
         root.style.setProperty('--sb-visible-top', `${offset}px`);
         root.style.setProperty('--sb-keyboard-inset', `${Math.max(0, window.innerHeight - height - offset)}px`);
-        if (compact && document.activeElement instanceof HTMLElement) {
-          const field = document.activeElement;
-          const rect = field.getBoundingClientRect();
-          const followup = field.closest('#compose-section[data-compose-mode="no_reply"]') && !field.closest('dialog');
-          const safeBottom = offset + height - (followup ? 100 : 8);
-          if (followup && rect.bottom > safeBottom) window.scrollBy(0, rect.bottom - safeBottom);
-          else if (rect.top < offset + 8 || rect.bottom > safeBottom) field.scrollIntoView({ block: 'nearest' });
-        }
-
       });
     }
     updateViewport();
@@ -2994,12 +2987,14 @@ export default function Home({
   }
 
   async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const file = event.currentTarget.files?.[0];
 
-    if (!file) {
-      return;
-    }
+    if (!file) return;
+    event.currentTarget.value = '';
+    await attachScreenshot(file);
+  }
 
+  async function attachScreenshot(file: File) {
     const request = imageRequests.begin();
     setIsImageProcessing(false);
 
@@ -3007,7 +3002,6 @@ export default function Home({
       setImageError('אפשר להעלות רק קובצי תמונה.');
       setImageBase64(null);
       setImageName(null);
-      event.target.value = '';
       return;
     }
 
@@ -3020,7 +3014,7 @@ export default function Home({
       const nextImageBase64 = await prepareScreenshot(file, request.signal);
       if (!request.isCurrent()) return;
       setImageBase64(nextImageBase64);
-      setImageName(file.name);
+      setImageName(file.name || 'צילום מסך');
       setImageError(null);
       markGeneratorInputStart('screenshot');
       trackEvent('screenshot_upload', {
@@ -3033,10 +3027,7 @@ export default function Home({
       setImageBase64(null);
       setImageName(null);
     } finally {
-      if (request.isCurrent()) {
-        setIsImageProcessing(false);
-        if (fileInputRef.current) fileInputRef.current.value = '';
-      }
+      if (request.isCurrent()) setIsImageProcessing(false);
     }
   }
 
@@ -3323,6 +3314,25 @@ export default function Home({
     setLastSuccessfulConversationDefaults(null);
     setMobilePrimaryView('compose');
     scrollToComposeSection();
+  }
+
+  function handleIncomingMessagePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const { clipboardData } = event;
+    // Some browsers expose the pasted image as a file, others as an item.
+    // Do not intercept HTML-only copies or normal text.
+    const image = Array.from(clipboardData.files).find((file) => file.type.startsWith('image/'))
+      ?? Array.from(clipboardData.items)
+        .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .find((file): file is File => file !== null && file.type.startsWith('image/'));
+
+    if (!image) {
+      handleMessagePaste(event);
+      return;
+    }
+
+    event.preventDefault();
+    void attachScreenshot(image);
   }
 
   function handleMessagePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
@@ -3631,8 +3641,8 @@ export default function Home({
                       ref={messageInputRef}
                       value={message}
                       onChange={handleIncomingMessageChange}
-                      onPaste={handleMessagePaste}
-                      placeholder='למשל: "היי, מתאים לך שנדבר בערב?"'
+                      onPaste={handleIncomingMessagePaste}
+                      placeholder="מדביקים כאן הודעה או צילום מסך"
                       maxLength={MAX_INCOMING_MESSAGE_LENGTH}
                       className={`sb-message-input min-h-28 w-full resize-none rounded-[22px] rounded-bl-[14px] border border-[#ded2c3] bg-white px-4 py-3 text-base leading-7 font-medium text-[#241d18] outline-none transition placeholder:text-[#9b8f83] focus:bg-[#fffdfa] sm:min-h-40 sm:py-4 ${lightSurfaceFocusClass}`}
                     />
@@ -3704,11 +3714,25 @@ export default function Home({
                 />
               ) : null}
               <div className="sb-generation-actions space-y-2.5">
+                {!isGenerating && !isImageProcessing && (
+                  <p className="sb-keyboard-hint">
+                    {isNoReplyMode
+                      ? !trimmedLastOutgoingMessage
+                        ? 'כתבו מה שלחתם, ובחרו כמה זמן עבר.'
+                        : !isNoReplyReady
+                          ? 'בחרו כמה זמן עבר כדי לקבל 3 הודעות המשך.'
+                          : 'הכול מוכן. אפשר להכין 3 הודעות המשך.'
+                      : !trimmedMessage && !imageBase64
+                        ? 'כתבו או הדביקו הודעה. אפשר גם לצרף צילום מסך.'
+                        : 'לחצו למטה כדי לקבל 3 תשובות. שום דבר לא נשלח לשיחה שלכם.'}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleMainSubmit}
                   disabled={isGenerating || (isImageProcessing && !isNoReplyMode)}
                   data-incomplete={(isNoReplyMode && !isNoReplyReady) || undefined}
+                  data-keyboard-incomplete={(!isNoReplyMode && !trimmedMessage && !imageBase64 && !isImageProcessing) || undefined}
                   className={`sb-primary-button inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#ff5a2a] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_26px_rgba(255,90,42,0.24)] transition duration-150 hover:bg-[#f04d1f] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 ${lightSurfaceFocusClass}`}
                 >
                   {generateButtonLabel}
