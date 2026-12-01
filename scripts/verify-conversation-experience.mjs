@@ -301,10 +301,13 @@ async function verifyComposerInput() {
     assert.notEqual(await preferences.getAttribute("open"), null);
     await mobile.locator(selector).focus();
     await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
-    await directionTrigger(mobile, "tone").waitFor();
-    await openDirection(mobile, "tone");
-    await directionEditor(mobile).locator("[data-direction-option]").first().click();
-    await directionEditor(mobile).waitFor({ state: "hidden" });
+    const styleButton = preferences.getByRole("button", { name: /^סגנון / }).first();
+    await styleButton.waitFor();
+    await styleButton.click();
+    const styleDialog = mobile.getByRole("dialog", { name: "בחירת כיוון התשובה" });
+    await styleDialog.waitFor();
+    await styleDialog.locator("[data-direction-option]:not([data-locked])").first().click();
+    await styleDialog.waitFor({ state: "hidden" });
     await summary.click();
     assert.equal(await preferences.getAttribute("open"), null);
     await mobile.locator(selector).blur();
