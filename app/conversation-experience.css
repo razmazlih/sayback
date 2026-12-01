@@ -327,18 +327,6 @@
   }
 }
 
-@media (max-width: 639px) {
-  html[data-sb-keyboard] #compose-section[data-compose-mode="no_reply"] { padding-bottom: 150px; }
-  html[data-sb-keyboard] #compose-section[data-compose-mode="no_reply"] .sb-generation-actions {
-    position: fixed; z-index: 30; left: 23px; right: 23px; bottom: calc(var(--sb-keyboard-inset, 0px) + 8px);
-    padding: 4px 0; background: #fffdfa;
-  }
-  html[data-sb-keyboard] #compose-section[data-compose-mode="no_reply"] .sb-direction-inline {
-    position: fixed; z-index: 30; left: 23px; right: 23px; bottom: calc(var(--sb-keyboard-inset, 0px) + 62px);
-    padding: 8px 0 0; background: #fffdfa; box-shadow: 0 -8px 12px #fffdfa;
-  }
-}
-
 /* Conversation studio: a clear writing surface beside a warm conversation. */
 .sb-experience {
   --sb-coral: #d94720;
@@ -485,7 +473,7 @@
   .sb-experience #last-outgoing-message { min-height: 100px; height: 100px; padding: 12px; }
   .sb-preferences-label small { display: none; }
 }
-/* Keep the existing keyboard layout compact. */
+/* Keep the keyboard layout compact without overlaying the caret with composer actions. */
 @media (max-width: 639px) {
   html[data-sb-keyboard] .sb-experience #compose-section { padding: 10px 10px 110px; }
   html[data-sb-keyboard] .sb-experience #last-outgoing-message { min-height: 72px; height: 72px; }
@@ -499,7 +487,7 @@
   html[data-sb-keyboard] .sb-compose-preferences { margin: 0; border: 0; background: transparent; }
   html[data-sb-keyboard] .sb-compose-preferences > summary,
   html[data-sb-keyboard] .sb-compose-preferences .sb-direction-tabs { display: none; }
-  html[data-sb-keyboard] .sb-experience .sb-compose-preferences .sb-direction-inline { position: static; margin: 0; padding: 0; box-shadow: none; }
+  html[data-sb-keyboard] .sb-experience .sb-compose-preferences .sb-direction-inline { margin: 0; padding: 0; }
   html[data-sb-keyboard] .sb-followup-input-footer { display: none; }
 }
 

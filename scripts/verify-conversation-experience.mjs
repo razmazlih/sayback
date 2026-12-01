@@ -243,6 +243,23 @@ async function verifyComposerInput() {
     if (selector === "#last-outgoing-message") await mobile.getByRole("button", { name: "לא ענו לי", exact: true }).first().click();
     await mobile.locator(selector).focus();
     await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
+    if (selector === "#last-outgoing-message") {
+      const outgoing = mobile.locator(selector);
+      await outgoing.fill("שורה ראשונה\nשורה שנייה\nשורה אחרונה");
+      const visibleAtKeyboardEdge = await outgoing.evaluate(async (field) => {
+        field.setSelectionRange(field.value.length, field.value.length);
+        const viewport = window.visualViewport;
+        // Reproduce a browser revealing the focused textarea only just above the keyboard.
+        window.scrollBy(0, field.getBoundingClientRect().bottom - (viewport.offsetTop + viewport.height - 8));
+        await new Promise(requestAnimationFrame);
+        const rect = field.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 14);
+        const actions = field.closest("#compose-section").querySelector(".sb-generation-actions");
+        return { fieldReceivesTouch: target === field, actionsPosition: getComputedStyle(actions).position };
+      });
+      assert.equal(visibleAtKeyboardEdge.fieldReceivesTouch, true, "Follow-up caret area is not covered");
+      assert.notEqual(visibleAtKeyboardEdge.actionsPosition, "fixed", "Actions remain reachable without overlaying the field");
+    }
     for (const endpoint of ["bottom", "top"]) {
       const target = await mobile.evaluate(async (side) => {
         const expected = side === "bottom" ? document.documentElement.scrollHeight - innerHeight : 0;
@@ -261,7 +278,7 @@ async function verifyComposerInput() {
     await mobile.waitForFunction(() => !document.documentElement.hasAttribute("data-sb-keyboard"));
   }
   await finish(focused);
-  checks.push("At phone width, both focused composer modes keep top and bottom scroll positions across viewport events");
+  checks.push("At phone width with simulated keyboard viewport: follow-up caret area stays clear and both modes keep scroll positions");
 }
 
 async function verifyConversation() {
