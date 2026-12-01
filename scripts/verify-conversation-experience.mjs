@@ -197,16 +197,21 @@ async function verifyComposerInput() {
   const { page, state } = app;
   const field = page.locator("#incoming-message");
   const preview = page.getByRole("img", { name: "צילום השיחה שהעליתם", exact: true });
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
 
   await field.focus();
   await page.evaluate((text) => navigator.clipboard.writeText(text), incoming);
   await page.keyboard.press("ControlOrMeta+V");
   await page.waitForFunction((text) => document.querySelector("#incoming-message")?.value === text, incoming);
-  await page.evaluate(async (bytes) => {
-    const blob = new Blob([new Uint8Array(bytes)], { type: "image/png" });
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#164d40";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-  }, [...png]);
+  });
   await page.keyboard.press("ControlOrMeta+V");
   await preview.waitFor();
   assert.equal(await field.count(), 0, "Clipboard screenshot switches the composer to image mode");
