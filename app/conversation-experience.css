@@ -490,10 +490,10 @@
   .sb-experience #compose-section .sb-duration-custom-trigger { min-height: 74px; gap: 5px; padding-block: 8px; }
   .sb-experience .sb-followup-input .sb-duration-intro { margin-inline-start: 0; }
   .sb-preferences-value { min-width: 0; max-width: 45%; overflow-wrap: anywhere; text-align: end; }
-  html[data-sb-keyboard] .sb-compose-preferences { margin: 0; border: 0; background: transparent; }
-  html[data-sb-keyboard] .sb-compose-preferences:not([open]),
-  html[data-sb-keyboard] .sb-compose-preferences .sb-direction-tabs { display: none; }
-  html[data-sb-keyboard] .sb-experience .sb-compose-preferences .sb-direction-inline { margin: 0; padding: 0; }
+  html[data-sb-keyboard] .sb-compose-preferences { margin: 6px 0 0; }
+  html[data-sb-keyboard] .sb-compose-preferences > summary { min-height: 44px; padding: 4px 10px; }
+  html[data-sb-keyboard] .sb-compose-preferences .sb-direction-tabs button { min-height: 44px; }
+  html[data-sb-keyboard] .sb-experience .sb-compose-preferences .sb-direction-inline { margin: 0 8px 8px; padding: 0; }
   html[data-sb-keyboard] .sb-followup-input-footer { display: none; }
 }
 

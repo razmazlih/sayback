@@ -247,9 +247,13 @@ async function verifyComposerInput() {
       const hint = mobile.locator(".sb-keyboard-hint");
       await hint.getByText("כתבו או הדביקו הודעה. אפשר גם לצרף צילום מסך.").waitFor();
       assert.equal(await mobile.locator(".sb-example-disclosure").isVisible(), false, "No empty example disclosure is shown while typing");
-      const gap = await mobile.locator("#compose-section").evaluate((panel) =>
-        panel.getBoundingClientRect().bottom - panel.querySelector(".sb-primary-button").getBoundingClientRect().bottom);
-      assert.ok(gap <= 24, `Unexpected empty space after the call to action: ${gap}px`);
+      const gaps = await mobile.locator("#compose-section").evaluate((panel) => {
+        const action = panel.querySelector(".sb-primary-button").getBoundingClientRect();
+        const style = panel.querySelector(".sb-compose-preferences").getBoundingClientRect();
+        return { afterButton: style.top - action.bottom, afterStyle: panel.getBoundingClientRect().bottom - style.bottom };
+      });
+      assert.ok(gaps.afterButton >= 0 && gaps.afterButton <= 16, `Unexpected gap before style controls: ${gaps.afterButton}px`);
+      assert.ok(gaps.afterStyle <= 24, `Unexpected empty space after the style controls: ${gaps.afterStyle}px`);
       await mobile.locator(selector).fill("אפשר לדבר בערב?");
       await hint.getByText("לחצו למטה כדי לקבל 3 תשובות. שום דבר לא נשלח לשיחה שלכם.").waitFor();
       assert.equal(await generateButton(mobile).getAttribute("data-keyboard-incomplete"), null);
@@ -288,11 +292,26 @@ async function verifyComposerInput() {
       assert.ok(Math.abs(await mobile.evaluate(() => scrollY) - target) < 2, `Focused ${selector} snapped away from ${endpoint}`);
       assert.equal(await mobile.locator(selector).evaluate((element) => element === document.activeElement), true);
     }
+    const preferences = mobile.locator(".sb-compose-preferences");
+    const summary = preferences.locator("summary");
+    await summary.waitFor();
+    assert.match(await summary.innerText(), /התאמת הסגנון/);
+    assert.ok((await summary.boundingBox()).height >= 44, "Style settings stay visible and tappable while editing");
+    await summary.click();
+    assert.notEqual(await preferences.getAttribute("open"), null);
+    await mobile.locator(selector).focus();
+    await mobile.waitForFunction(() => document.documentElement.hasAttribute("data-sb-keyboard"));
+    await directionTrigger(mobile, "tone").waitFor();
+    await openDirection(mobile, "tone");
+    await directionEditor(mobile).locator("[data-direction-option]").first().click();
+    await directionEditor(mobile).waitFor({ state: "hidden" });
+    await summary.click();
+    assert.equal(await preferences.getAttribute("open"), null);
     await mobile.locator(selector).blur();
     await mobile.waitForFunction(() => !document.documentElement.hasAttribute("data-sb-keyboard"));
   }
   await finish(focused);
-  checks.push("Mobile keyboard view shows step-specific hints without bottom dead space; caret remains clear, and both modes keep scroll positions");
+  checks.push("Mobile keyboard view keeps style settings visible and usable without dead space, caret overlap, or scroll jumps");
 }
 
 async function verifyConversation() {
