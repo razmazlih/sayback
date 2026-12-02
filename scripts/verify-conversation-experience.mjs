@@ -444,12 +444,47 @@ async function verifyConversation() {
       await first.getByRole("button", { name: "עריכה שלי" }).press("Enter");
       const editor = first.getByRole("textbox", { name: "עריכת תשובה 1" });
       const editedReply = "נדבר בערב, תודה!";
+      await editor.fill("  ");
+      const saveAndCopy = first.getByRole("button", { name: "שמירה והעתקה", exact: true });
+      assert.equal(await saveAndCopy.isEnabled(), false, "Whitespace-only edits cannot be copied");
+      await editor.fill("טיוטה לביטול");
+      await editor.press("Escape");
+      assert.equal(await app.page.evaluate(() => window.__copiedText), replyTexts[0], "Cancel does not write to the clipboard");
+
+      await options.press("Enter");
+      await first.getByRole("button", { name: "עריכה שלי" }).press("Enter");
+      await editor.fill("ניסוח ביניים");
+      await first.getByRole("button", { name: "שמירה בלבד", exact: true }).press("Enter");
+      await first.getByText("ניסוח ביניים", { exact: true }).waitFor();
+      assert.equal(await app.page.evaluate(() => window.__copiedText), replyTexts[0], "Save alone does not write to the clipboard");
+
+      await options.press("Enter");
+      await first.getByRole("button", { name: "עריכה שלי" }).press("Enter");
       await editor.fill(editedReply);
-      await first.getByRole("button", { name: "שמור עריכה" }).press("Enter");
-      await copy.press("Enter");
+      await first.screenshot({
+        path: fileURLToPath(new URL("reply-edit-copy-mobile.png", outputDir)),
+        style: "nextjs-portal { display: none !important; }",
+      });
+      await editor.fill(`  ${editedReply}  `);
+      await saveAndCopy.press("Enter");
       await first.getByText("הועתק", { exact: true }).waitFor();
       assert.equal(await app.page.evaluate(() => window.__copiedText), editedReply);
+      await app.page.waitForFunction(() => document.activeElement?.matches("[data-reply-copy]"));
       assert.equal(generations(app.state).length, 1, "Editing and copying locally incur no generation");
+
+      await app.page.evaluate(() => { window.__clipboardFail = true; });
+      await options.press("Enter");
+      await first.getByRole("button", { name: "עריכה שלי" }).press("Enter");
+      const fallbackReply = "תודה, נדבר מחר.";
+      await editor.fill(fallbackReply);
+      await saveAndCopy.press("Enter");
+      const manualCopy = first.getByLabel("העתקה ידנית של תשובה 1");
+      await manualCopy.waitFor();
+      assert.equal(await manualCopy.inputValue(), fallbackReply, "Clipboard failure preserves the saved edit for manual copying");
+      assert.equal(await app.page.evaluate(() => window.__copiedText), editedReply);
+      await app.page.evaluate(() => { window.__clipboardFail = false; });
+      await copy.press("Enter");
+      await manualCopy.waitFor({ state: "detached" });
       await options.press("Enter");
       const ai = first.getByRole("group", { name: "שיפור בעזרת AI" });
       await ai.getByText("שימוש אחד", { exact: true }).waitFor();
@@ -462,12 +497,23 @@ async function verifyConversation() {
       assert.equal(generations(app.state).at(-1).payload.refineInstruction, "קצר יותר");
       await first.locator("summary").click();
       await first.getByRole("button", { name: "להחזיר את הנוסח הקודם" }).click();
-      await first.getByText(editedReply, { exact: true }).first().waitFor();
+      await first.getByText(fallbackReply, { exact: true }).first().waitFor();
       assert.equal(generations(app.state).length, 2, "Restoring the previous wording incurs no generation");
+      for (const [action, label] of [["softer", "עדין יותר"], ["sharper", "חד יותר"], ["retry", "ניסוח חדש"]]) {
+        await ai.getByRole("button", { name: label, exact: true }).click();
+        await first.getByText(`ניסוח מעודכן: ${replyTexts[0]}`, { exact: true }).waitFor();
+        const request = generations(app.state).at(-1);
+        assert.equal(request.payload.action, action);
+        assert.equal(request.payload.sourceReply, fallbackReply);
+        assert.ok(request.authorization?.startsWith("Bearer "));
+        await first.locator("summary").click();
+        await first.getByRole("button", { name: "להחזיר את הנוסח הקודם" }).click();
+        await first.getByText(fallbackReply, { exact: true }).waitFor();
+      }
     }
     await finish(app);
     checks.push(`RTL, no overflow, generation and 3 replies at ${width}px`);
-    if (width === 390) checks.push("First reply visible, one-tap copy, keyboard edit, custom refinement, cost disclosure and undo");
+    if (width === 390) checks.push("First reply visible, one-tap copy, save/copy/cancel by keyboard, manual fallback, all refine actions and undo");
   }
 
   if (quickRepliesOnly) return;

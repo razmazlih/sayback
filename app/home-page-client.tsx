@@ -3119,7 +3119,7 @@ export default function Home({
 
     if (!normalizedReply) {
       setReplyErrors((current) => ({ ...current, [index]: 'אי אפשר לשמור תשובה ריקה.' }));
-      return false;
+      return null;
     }
 
     setReplyError(null);
@@ -3140,7 +3140,7 @@ export default function Home({
     setRequestError(null);
     setReplyErrors((current) => { const next = { ...current }; delete next[index]; return next; });
     trackEvent('reply_edit', { index, length: normalizedReply.length });
-    return true;
+    return normalizedReply;
   }
 
   async function handleCopyAllReplies() {

@@ -16,7 +16,7 @@ SayBack is a live, Hebrew-first web app for personal conversations, customer mes
 | --- | --- |
 | **1 · Add the message** | Paste the message or a copied screenshot directly into the message field, or use the attachment button. Choose **לא ענו לי** to follow up on a message you sent. |
 | **2 · Generate** | Select **הכנת 3 תשובות**. For more control, open **התאמת הסגנון** below the generation button. |
-| **3 · Choose your words** | Select **העתקה** on the reply you want. Open **אפשרויות** to edit, share, continue the conversation, or refine with AI. |
+| **3 · Choose your words** | Select **העתקה** on the reply you want. Open **אפשרויות** to edit, share, continue the conversation, or refine with AI. In **עריכה שלי**, select **שמירה והעתקה** to copy the edited reply in one step. |
 
 <table>
   <tr><th width="50%">Add a message</th><th width="50%">Compare three replies</th></tr>
@@ -47,6 +47,8 @@ While SayBack prepares the replies, three placeholders reserve space for their t
     <td valign="top"><img src="docs/screenshots/account-mobile.jpg" alt="Account dialog with access status, email-link recovery and saved people" width="300"></td>
   </tr>
 </table>
+
+[Mobile reply editor with Save and Copy](docs/screenshots/reply-edit-copy-mobile.png).
 
 ## Two situations, one focused workflow
 
