@@ -752,6 +752,7 @@ export default function Home({
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
   const [imageName, setImageName] = useState<string | null>(null);
+  const [screenshotReplyTarget, setScreenshotReplyTarget] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   useEffect(() => {
     function resizeMessageInput() {
@@ -988,6 +989,7 @@ export default function Home({
     setImageBase64(null);
     setImageName(null);
     setImageError(null);
+    setScreenshotReplyTarget('');
   }, [composeMode, imageRequests]);
 
   useEffect(() => {
@@ -2863,9 +2865,10 @@ export default function Home({
   }
 
   function getDraftRequest(): GenerationDraft {
+    const incomingMessage = imageBase64 ? screenshotReplyTarget : message;
     return {
       ...getReplyContextForRequest(),
-      message: isNoReplyMode || imageBase64 ? '' : message.trim().slice(0, MAX_INCOMING_MESSAGE_LENGTH),
+      message: isNoReplyMode ? '' : incomingMessage.trim().slice(0, MAX_INCOMING_MESSAGE_LENGTH),
       imageBase64: isNoReplyMode ? null : imageBase64,
       context: context ?? undefined,
       tone,
@@ -2996,6 +2999,7 @@ export default function Home({
 
   async function attachScreenshot(file: File) {
     const request = imageRequests.begin();
+    setScreenshotReplyTarget('');
     setIsImageProcessing(false);
 
     if (!file.type.startsWith('image/')) {
@@ -3037,6 +3041,7 @@ export default function Home({
     setImageBase64(null);
     setImageName(null);
     setImageError(null);
+    setScreenshotReplyTarget('');
 
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -3687,9 +3692,24 @@ export default function Home({
                       </div>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <p className="min-w-0 flex-1 truncate text-xs text-[#6d6259]" title={imageName}>{imageName}</p>
-                        <button type="button" onClick={clearImage} className={`min-h-11 rounded-full border border-[#ded2c3] bg-white px-4 text-sm font-semibold text-[#463b33] ${lightSurfaceFocusClass}`}>חזרה לכתיבה</button>
+                        <button type="button" onClick={clearImage} className={`min-h-11 rounded-full border border-[#ded2c3] bg-white px-4 text-sm font-semibold text-[#463b33] ${lightSurfaceFocusClass}`}>הסרת צילום</button>
                       </div>
-                      {message.trim() ? <p className="text-xs leading-5 text-[#6d6259]">הטקסט שכתבתם שמור כאן. הוא יחזור כשתעברו לכתיבה.</p> : null}
+                      <div className="mt-3 border-t border-[#e2d7c8] pt-3">
+                        <label htmlFor="screenshot-reply-target">
+                          לאיזו הודעה לענות? <span className="text-xs text-[#6d6259]">לא חובה</span>
+                        </label>
+                        <p id="screenshot-reply-target-help">אפשר להקליד או להדביק את ההודעה. הצילום ישמש כהקשר.</p>
+                        <textarea
+                          id="screenshot-reply-target"
+                          aria-describedby="screenshot-reply-target-help"
+                          dir="auto"
+                          rows={2}
+                          value={screenshotReplyTarget}
+                          onChange={(event) => setScreenshotReplyTarget(event.target.value)}
+                          maxLength={MAX_INCOMING_MESSAGE_LENGTH}
+                          className={`mt-2 w-full resize-y rounded-xl border border-[#ded2c3] bg-white px-3 py-2 text-base leading-6 text-[#241d18] ${lightSurfaceFocusClass}`}
+                        />
+                      </div>
                     </div>
                   ) : null}
 

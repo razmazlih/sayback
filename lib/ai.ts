@@ -272,7 +272,9 @@ export async function generateRepliesWithModelSource(
       ...turns.map((turn) => `${turn.speaker === "user" ? "YOU ALREADY SENT" : "THE OTHER PERSON SENT"}: ${JSON.stringify(turn.text)}`),
       screenshotFollowUp
         ? "The phone owner sent the last bubble. No new incoming reply is visible. Suggest optional follow-ups from the PHONE OWNER only; do not claim the owner performed the other person's actions. Preserve already-sent choices. Do not invent elapsed time. The intent field must say the other side has not replied yet, rather than describing the owner's intention."
-        : "Respond as the phone owner to the latest incoming message. An unsent composer draft was excluded and is not a confirmed preference.",
+        : message
+          ? "Respond as the phone owner to the explicitly provided incoming message. Use the screenshot transcript only as context. An unsent composer draft was excluded and is not a confirmed preference."
+          : "Respond as the phone owner to the latest incoming message. An unsent composer draft was excluded and is not a confirmed preference.",
     ].join("\n") : undefined;
     const result = await generateRepliesViaOpenAI({
       apiKey,

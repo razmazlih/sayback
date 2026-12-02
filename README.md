@@ -64,6 +64,8 @@ Paste a copied image into the incoming-message field or use the screenshot butto
 
 In OpenAI mode, SayBack first extracts a sender-labelled conversation, then generates replies from that transcript. It is designed to ignore keyboards and unsent drafts; ambiguous or unreadable conversations can return an error instead of a reply. An attached image is the reply target; the saved text draft is not sent with it.
 
+[Mobile screenshot with the optional reply target](docs/screenshots/screenshot-reply-target-mobile.png).
+
 Keep relevant bubbles and senders visible. Crop long or cluttered captures when needed: hidden messages cannot be recovered, and model interpretation can be wrong. Review every suggestion before sending. Image processing uses two model calls and can take longer than text-only requests. Local rule-based mode does not read images.
 
 **Access depends on configuration.** The repository supports free-use limits, credit packs, subscriptions, coupons and open-access mode. The live site's policy may differ from a local setup or screenshot.

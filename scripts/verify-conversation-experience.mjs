@@ -197,6 +197,7 @@ async function verifyComposerInput() {
   const { page, state } = app;
   const field = page.locator("#incoming-message");
   const preview = page.getByRole("img", { name: "צילום השיחה שהעליתם", exact: true });
+  const target = page.getByRole("textbox", { name: "לאיזו הודעה לענות? לא חובה" });
 
   await field.focus();
   await page.evaluate((text) => navigator.clipboard.writeText(text), incoming);
@@ -204,20 +205,37 @@ async function verifyComposerInput() {
   await page.waitForFunction((text) => document.querySelector("#incoming-message")?.value === text, incoming);
   await page.evaluate(async () => {
     const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 24;
+    canvas.width = 440;
+    canvas.height = 240;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#164d40";
+    ctx.fillStyle = "#ebe9df";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const bubbles = [
+      { text: "מתאים לך שנדבר בערב?", x: 130, y: 20, width: 290, color: "#ffffff" },
+      { text: "הערב קצת עמוס לי", x: 20, y: 90, width: 240, color: "#d8efde" },
+      { text: "אפשר לדבר מחר?", x: 180, y: 160, width: 240, color: "#ffffff" },
+    ];
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.font = "24px Arial";
+    for (const { text, x, y, width, color } of bubbles) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, 52, 14);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.fillStyle = "#17332b";
+      ctx.fillText(text, x + width - 16, y + 34);
+    }
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
   });
   await page.keyboard.press("ControlOrMeta+V");
   await preview.waitFor();
   assert.equal(await field.count(), 0, "Clipboard screenshot switches the composer to image mode");
+  assert.equal(await target.inputValue(), "", "A hidden text draft never becomes the screenshot target");
   assert.equal(generations(state).length, 0, "Pasting does not send the image");
   const pasted = await preview.getAttribute("src");
-  await page.getByRole("button", { name: "חזרה לכתיבה", exact: true }).click();
+  await page.getByRole("button", { name: "הסרת צילום", exact: true }).click();
   assert.equal(await field.inputValue(), incoming, "Switching back restores the original draft");
 
   // Chromium may re-encode clipboard images; upload the captured bytes to compare like for like.
@@ -225,7 +243,7 @@ async function verifyComposerInput() {
   await page.locator('input[type="file"]').setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: imageBytes });
   await preview.waitFor();
   assert.equal(await preview.getAttribute("src"), pasted, "Paste and upload render the same prepared data");
-  await page.getByRole("button", { name: "חזרה לכתיבה", exact: true }).click();
+  await page.getByRole("button", { name: "הסרת צילום", exact: true }).click();
   await field.focus();
   await page.keyboard.press("ControlOrMeta+V");
   await preview.waitFor();
@@ -233,8 +251,30 @@ async function verifyComposerInput() {
   await page.getByRole("button", { name: "העתקה של תשובה 1", exact: true }).waitFor();
   assert.equal(generations(state).at(-1).payload.imageBase64, pasted);
   assert.equal(generations(state).at(-1).payload.message, "");
+
+  await page.getByRole("button", { name: "עריכת ההודעה", exact: true }).click();
+  const explicitTarget = "אפשר לדבר מחר?";
+  await target.fill(`  ${explicitTarget}  `);
+  await page.locator(".sb-incoming-input").screenshot({
+    path: fileURLToPath(new URL("screenshot-reply-target-mobile.png", outputDir)),
+    style: "nextjs-portal { display: none !important; }",
+  });
+  await page.getByRole("button", { name: "התשובות", exact: true }).click();
+  await page.getByText(/^ההודעה או ההעדפות השתנו/).waitFor();
+  await page.getByRole("button", { name: "עריכת ההודעה", exact: true }).click();
+  await generateButton(page).click();
+  await page.getByRole("button", { name: "העתקה של תשובה 1", exact: true }).waitFor();
+  assert.equal(generations(state).at(-1).payload.imageBase64, pasted);
+  assert.equal(generations(state).at(-1).payload.message, explicitTarget);
+
+  await page.getByRole("button", { name: "עריכת ההודעה", exact: true }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: "replacement.png", mimeType: "image/png", buffer: imageBytes });
+  await page.getByText("replacement.png", { exact: true }).waitFor();
+  assert.equal(await target.inputValue(), "", "A replacement screenshot starts without the previous target");
+  await page.getByRole("button", { name: "הסרת צילום", exact: true }).click();
+  assert.equal(await field.inputValue(), incoming, "The separate text-only draft is restored after removing the screenshot");
   await finish(app);
-  checks.push("Native text and image paste, matching upload preview, draft restoration, and image-only submission");
+  checks.push("Native text and image paste, upload parity, image-only and targeted generation, stale results, and draft restoration");
 
   const focused = await fixture();
   const mobile = focused.page;
@@ -611,7 +651,7 @@ async function verifyConversation() {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
   await page.locator('input[type="file"]').setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: png });
   await page.getByRole("img", { name: "צילום השיחה שהעליתם", exact: true }).waitFor();
-  await page.getByRole("button", { name: "חזרה לכתיבה", exact: true }).click();
+  await page.getByRole("button", { name: "הסרת צילום", exact: true }).click();
   assert.equal(await page.getByRole("img", { name: "צילום השיחה שהעליתם", exact: true }).count(), 0);
   checks.push("Screenshot preview and removal");
 

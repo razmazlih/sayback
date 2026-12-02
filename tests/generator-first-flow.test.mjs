@@ -25,7 +25,7 @@ function harness(overrides = {}) {
   const focusRef = (name) => ({ current: { focus: () => calls.focus.push(name), scrollIntoView: () => {} } });
   const scope = {
     isGenerating: false, isImageProcessing: false, isSessionReady: true, isNoReplyMode: false, composeMode: "incoming",
-    message: "  תודה על ההודעה  ", imageBase64: null, lastOutgoingMessage: "",
+    message: "  תודה על ההודעה  ", screenshotReplyTarget: "", imageBase64: null, lastOutgoingMessage: "",
     context: null, tone: "זורם", goal: null, continuePreference: null,
     languagePreferences: { speaker: "neutral", recipient: "neutral" },
     previousOutgoingMessage: "", commitmentChoice: null,

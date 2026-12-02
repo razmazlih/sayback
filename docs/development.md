@@ -165,8 +165,8 @@ The focused check holds the generation response open and compares the three load
 node scripts/verify-conversation-experience.mjs --quick-replies
 ```
 
-To check native clipboard image paste, upload parity, and scrolling while the
-composer stays focused at phone width, run:
+To check native clipboard image paste, upload parity, the optional screenshot
+reply target, and scrolling while the composer stays focused at phone width, run:
 
 ```sh
 node scripts/verify-conversation-experience.mjs --composer-input
