@@ -176,7 +176,7 @@ export function ReplyCard({
   onShare: (reply: string, index: number) => void;
   onAdjust: (index: number, action: ReplyAction) => void;
   onCustomAdjust: (index: number, instruction: string) => void;
-  onEdit: (reply: string, index: number) => boolean;
+  onEdit: (reply: string, index: number) => string | null;
   previousReply: string | null;
   refineError: string | null;
   onRestore: (index: number) => void;
@@ -205,12 +205,13 @@ export function ReplyCard({
     if (isEditing) editorRef.current?.focus();
   }, [isEditing]);
 
-  function finishEditing(save: boolean) {
-    if (save) {
-      if (!draftReply.trim()) return;
-      if (!onEdit(draftReply, index)) return;
-    } else {
+  function finishEditing(action: 'save' | 'copy' | 'cancel') {
+    if (action === 'cancel') {
       setDraftReply(reply);
+    } else {
+      const savedReply = onEdit(draftReply, index);
+      if (!savedReply) return;
+      if (action === 'copy') onCopy(savedReply, index);
     }
     setIsEditing(false);
     window.requestAnimationFrame(() => cardRef.current?.querySelector<HTMLButtonElement>('[data-reply-copy]')?.focus());
@@ -240,12 +241,13 @@ export function ReplyCard({
             aria-label={`עריכת תשובה ${index + 1}`}
             value={draftReply}
             onChange={(event) => setDraftReply(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Escape') finishEditing(false); }}
+            onKeyDown={(event) => { if (event.key === 'Escape') finishEditing('cancel'); }}
             className={`min-h-36 w-full resize-y rounded-[18px] border border-[#d8cab9] bg-white px-4 py-3 text-[1.0625rem] font-medium leading-8 text-[#241d18] outline-none ${whiteSurfaceFocusClass}`}
           />
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={!draftReply.trim()} onClick={() => finishEditing(true)} className={`min-h-12 flex-1 rounded-2xl bg-[#241d18] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 ${whiteSurfaceFocusClass}`}>שמור עריכה</button>
-            <button type="button" onClick={() => finishEditing(false)} className={`min-h-12 rounded-2xl border border-[#ded2c3] px-4 py-2 text-sm font-bold text-[#5b4d42] ${whiteSurfaceFocusClass}`}>ביטול</button>
+            <button type="button" disabled={!draftReply.trim()} onClick={() => finishEditing('copy')} className={`min-h-12 basis-full rounded-2xl bg-[#241d18] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:flex-1 ${whiteSurfaceFocusClass}`}>שמירה והעתקה</button>
+            <button type="button" disabled={!draftReply.trim()} onClick={() => finishEditing('save')} className={`min-h-12 flex-1 rounded-2xl border border-[#ded2c3] px-4 py-2 text-sm font-bold text-[#5b4d42] disabled:opacity-50 ${whiteSurfaceFocusClass}`}>שמירה בלבד</button>
+            <button type="button" onClick={() => finishEditing('cancel')} className={`min-h-12 rounded-2xl border border-[#ded2c3] px-4 py-2 text-sm font-bold text-[#5b4d42] ${whiteSurfaceFocusClass}`}>ביטול</button>
           </div>
         </div>
       ) : (

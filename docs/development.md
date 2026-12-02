@@ -159,14 +159,14 @@ NEXT_PUBLIC_GA4_MEASUREMENT_ID= NEXT_PUBLIC_GA_MEASUREMENT_ID= \
 NEXT_PUBLIC_CLARITY_PROJECT_ID= npm run dev -- --hostname 127.0.0.1 --port 3100
 ```
 
-The focused check holds the generation response open and compares the three loading cards with single-line replies at 390 × 844 and 1440 × 844. At phone width it also checks copying, keyboard editing, custom AI refinement, restoration and the visibility of the first copy action.
+The focused check holds the generation response open and compares the three loading cards with single-line replies at 390 × 844 and 1440 × 844. At phone width it also checks copying, keyboard editing, saving and copying in one step, clipboard fallback, custom AI refinement, restoration and the visibility of the first copy action.
 
 ```sh
 node scripts/verify-conversation-experience.mjs --quick-replies
 ```
 
-To check native clipboard image paste, upload parity, and scrolling while the
-composer stays focused at phone width, run:
+To check native clipboard image paste, upload parity, the optional screenshot
+reply target, and scrolling while the composer stays focused at phone width, run:
 
 ```sh
 node scripts/verify-conversation-experience.mjs --composer-input

@@ -73,6 +73,8 @@ test('explicit incoming text stays the reply target when the screenshot ends wit
   const text = ai.requests[1].input[0].content[0].text;
   assert.match(text, /מצב לא ענה הרבה זמן: לא/);
   assert.match(text, /הודעה שהמשתמש קיבל:[\s\S]*ההודעה החדשה: מתי לדבר\?/);
+  assert.match(text, /explicitly provided incoming message. Use the screenshot transcript only as context/);
+  assert.doesNotMatch(text, /Respond as the phone owner to the latest incoming message/);
 });
 
 test('malformed screenshot transcript fields fail before generation', async () => {

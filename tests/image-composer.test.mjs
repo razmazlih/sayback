@@ -13,7 +13,7 @@ function visit(node) {
 visit(tree);
 const js = ts.transpileModule(functions.join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 function harness(overrides = {}) {
-  const scope = { message: 'טיוטה שלא רוצים לאבד', imageBase64: null, isNoReplyMode: false,
+  const scope = { message: 'טיוטה שלא רוצים לאבד', imageBase64: null, screenshotReplyTarget: '', isNoReplyMode: false,
     MAX_INCOMING_MESSAGE_LENGTH: 1200, MAX_LAST_OUTGOING_MESSAGE_LENGTH: 1200,
     MAX_CONVERSATION_BACKGROUND_LENGTH: 500, languagePreferences: {}, previousOutgoingMessage: '',
     getMissingCommitmentKind: () => 'time', commitmentChoice: null, context: null, tone: 'זורם', goal: null,
@@ -30,8 +30,17 @@ test('image request contains no hidden text or hidden text-derived commitment qu
   h.imageBase64 = null;
   assert.equal(h.getDraftRequest().message, h.message);
 });
+test('screenshot requests include the explicit target independently of the text-only draft', () => {
+  const h = harness({ imageBase64: 'data:image/png;base64,test', screenshotReplyTarget: '  אפשר לדבר מחר?  ' });
+  const result = h.getDraftRequest();
+  assert.equal(result.message, 'אפשר לדבר מחר?');
+  assert.equal(result.imageBase64, h.imageBase64);
+  assert.equal(result.commitmentMode, undefined);
+  h.imageBase64 = null;
+  assert.equal(h.getDraftRequest().message, h.message);
+});
 test('no-reply path uses its own text and cannot inherit image or incoming draft', () => {
-  const h = harness({ isNoReplyMode: true, imageBase64: 'data:image/png;base64,test' });
+  const h = harness({ isNoReplyMode: true, imageBase64: 'data:image/png;base64,test', screenshotReplyTarget: 'יעד מהצילום' });
   const result = h.getDraftRequest();
   assert.equal(result.message, ''); assert.equal(result.imageBase64, null);
   assert.equal(result.lastOutgoingMessage, 'מה קורה');
@@ -39,6 +48,6 @@ test('no-reply path uses its own text and cannot inherit image or incoming draft
 test('textarea and character count are only rendered in text mode, while draft is retained', () => {
   assert.match(source, /!imageBase64 && !isImageProcessing \? \(\s*<textarea\s+id="incoming-message"\s+aria-labelledby="compose-question"/);
   assert.match(source, /messageLength > 0 && !imageBase64 && !isImageProcessing \? \(\s*<span className="sb-input-count"/);
-  assert.match(source, /הטקסט שכתבתם שמור כאן/);
-  assert.match(source, /onClick=\{clearImage\}[^>]*>חזרה לכתיבה/);
+  assert.match(source, /id="screenshot-reply-target"[\s\S]*?value=\{screenshotReplyTarget\}/);
+  assert.match(source, /onClick=\{clearImage\}[^>]*>הסרת צילום/);
 });
